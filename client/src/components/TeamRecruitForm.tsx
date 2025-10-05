@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Plus, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 const recruitFormSchema = z.object({
   name: z.string().min(1, "이름을 입력해주세요"),
@@ -42,6 +44,28 @@ export default function TeamRecruitForm() {
     },
   });
 
+  const mutation = useMutation({
+    mutationFn: async (data: RecruitFormValues & { positions: string[] }) => {
+      const res = await apiRequest("POST", "/api/team-recruitments", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "팀원 모집 신청 완료!",
+        description: "관리자 검토 후 곧 공개됩니다.",
+      });
+      form.reset();
+      setPositions(["기획"]);
+    },
+    onError: () => {
+      toast({
+        title: "신청 실패",
+        description: "다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const addPosition = () => {
     if (newPosition.trim() && !positions.includes(newPosition.trim())) {
       setPositions([...positions, newPosition.trim()]);
@@ -54,13 +78,14 @@ export default function TeamRecruitForm() {
   };
 
   const onSubmit = (data: RecruitFormValues) => {
-    console.log("Team recruit form submitted:", { ...data, positions });
-    toast({
-      title: "팀원 모집 신청 완료!",
-      description: "관리자 검토 후 곧 공개됩니다.",
-    });
-    form.reset();
-    setPositions(["기획"]);
+    if (positions.length === 0) {
+      toast({
+        title: "모집 분야를 추가해주세요",
+        variant: "destructive",
+      });
+      return;
+    }
+    mutation.mutate({ ...data, positions });
   };
 
   return (
@@ -232,8 +257,14 @@ export default function TeamRecruitForm() {
                 )}
               />
 
-              <Button type="submit" className="w-full font-semibold" size="lg" data-testid="button-submit-recruit">
-                팀원 모집 등록하기
+              <Button 
+                type="submit" 
+                className="w-full font-semibold" 
+                size="lg" 
+                disabled={mutation.isPending}
+                data-testid="button-submit-recruit"
+              >
+                {mutation.isPending ? "제출 중..." : "팀원 모집 등록하기"}
               </Button>
             </form>
           </Form>

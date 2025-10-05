@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
+import { apiRequest } from "@/lib/queryClient";
 
 const loginSchema = z.object({
   username: z.string().min(1, "아이디를 입력해주세요"),
@@ -32,23 +33,26 @@ export default function AdminLogin() {
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     
-    // TODO: Replace with actual API call
-    setTimeout(() => {
-      if (data.username === "swhjoseph" && data.password === "12345") {
+    try {
+      const res = await apiRequest("POST", "/api/admin/login", data);
+      const result = await res.json();
+
+      if (result.success) {
         toast({
           title: "로그인 성공",
           description: "관리자 페이지로 이동합니다.",
         });
         setLocation("/admin/dashboard");
-      } else {
-        toast({
-          title: "로그인 실패",
-          description: "아이디 또는 비밀번호가 올바르지 않습니다.",
-          variant: "destructive",
-        });
       }
+    } catch (error) {
+      toast({
+        title: "로그인 실패",
+        description: "아이디 또는 비밀번호가 올바르지 않습니다.",
+        variant: "destructive",
+      });
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   return (

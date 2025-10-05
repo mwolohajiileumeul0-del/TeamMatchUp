@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Plus, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 const applyFormSchema = z.object({
   name: z.string().min(1, "이름을 입력해주세요"),
@@ -42,6 +44,28 @@ export default function TeamApplyForm() {
     },
   });
 
+  const mutation = useMutation({
+    mutationFn: async (data: ApplyFormValues & { fields: string[] }) => {
+      const res = await apiRequest("POST", "/api/team-applications", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "지원서 제출 완료!",
+        description: "팀 모집자가 확인 후 연락드립니다.",
+      });
+      form.reset();
+      setFields(["기획"]);
+    },
+    onError: () => {
+      toast({
+        title: "제출 실패",
+        description: "다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const addField = () => {
     if (newField.trim() && !fields.includes(newField.trim())) {
       setFields([...fields, newField.trim()]);
@@ -54,13 +78,14 @@ export default function TeamApplyForm() {
   };
 
   const onSubmit = (data: ApplyFormValues) => {
-    console.log("Team apply form submitted:", { ...data, fields });
-    toast({
-      title: "지원서 제출 완료!",
-      description: "팀 모집자가 확인 후 연락드립니다.",
-    });
-    form.reset();
-    setFields(["기획"]);
+    if (fields.length === 0) {
+      toast({
+        title: "원하는 분야를 추가해주세요",
+        variant: "destructive",
+      });
+      return;
+    }
+    mutation.mutate({ ...data, fields });
   };
 
   return (
@@ -232,8 +257,14 @@ export default function TeamApplyForm() {
                 )}
               />
 
-              <Button type="submit" className="w-full font-semibold" size="lg" data-testid="button-submit-apply">
-                지원서 제출하기
+              <Button 
+                type="submit" 
+                className="w-full font-semibold" 
+                size="lg" 
+                disabled={mutation.isPending}
+                data-testid="button-submit-apply"
+              >
+                {mutation.isPending ? "제출 중..." : "지원서 제출하기"}
               </Button>
             </form>
           </Form>
